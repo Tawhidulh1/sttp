@@ -54,6 +54,16 @@ int sttp(char *root, route *routes, int routesLength) {
       perror("accept");
       continue;
     }
+    int pid = fork();
+    if (pid == -1) {
+      perror("fork");
+      close(requestfd);
+      continue;
+    }
+    if (pid != 0) {
+      close(requestfd);
+      continue;
+    }
 
     printf("(%d)Request accepted\n", sockfd);
     char requestData[4096];
@@ -173,7 +183,6 @@ int sttp(char *root, route *routes, int routesLength) {
       perror("send");
     }
     free(body);
-    close(requestfd);
   }
   close(sockfd);
 }
