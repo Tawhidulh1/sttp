@@ -112,7 +112,7 @@ int sttp(char *root, route *routes, int routesLength) {
         break;
       }
       printf("here is response: %s\n", response);
-      stat = send(requestfd, response, sizeof response, 0);
+      stat = send(requestfd, response, strlen(response), 0);
       if (stat == -1) {
         perror("send");
         sendWithCode(requestfd, 400, 0);
@@ -136,7 +136,7 @@ int sttp(char *root, route *routes, int routesLength) {
 
     char responseData[4096];
     memset(responseData, 0, sizeof responseData);
-    int responseLength = sizeof responseData;
+    int responseLength = strlen(responseData);
 
     char pathToFile[strlen(root) + strlen(path) + 2];
     snprintf(pathToFile, sizeof pathToFile, "%s/%s", root, path);

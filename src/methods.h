@@ -1,7 +1,7 @@
 #ifndef METHODS_H
 #define METHODS_H
 
-typedef int (*action)(char *response, int repsonseLength, char *method,
+typedef int (*action)(char *response, int bufferLength, char *method,
                       char *path, char *args);
 
 typedef struct {
