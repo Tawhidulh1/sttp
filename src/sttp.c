@@ -64,6 +64,7 @@ int sttp(char *root, route *routes, int routesLength) {
       close(requestfd);
       continue;
     }
+    close(sockfd);
 
     printf("(%d)Request accepted\n", sockfd);
     char requestData[8192];
@@ -72,13 +73,14 @@ int sttp(char *root, route *routes, int routesLength) {
       requestData[bytesRecieved] = '\0';
     } else {
       close(requestfd);
+      exit(0);
     }
     char method[8], path[8192], version[8];
     if (sscanf(requestData, "%7s %8191s %7s", method, path, version) != 3 ||
         root == NULL) {
       sendWithCode(requestfd, 400, 0);
       close(requestfd);
-      continue;
+      exit(0);
     }
 
     // if ".." is found, VERY BAD
@@ -86,7 +88,7 @@ int sttp(char *root, route *routes, int routesLength) {
       sendWithCode(requestfd, 400, 0);
       close(requestfd);
       printf("DANGER DANGER\n");
-      continue;
+      exit(0);
     }
 
     int i;
@@ -122,7 +124,7 @@ int sttp(char *root, route *routes, int routesLength) {
 
     if (ranAction) {
       close(requestfd);
-      continue;
+      exit(0);
     }
 
     char *copiedRequestData = strdup(requestData);
@@ -135,8 +137,6 @@ int sttp(char *root, route *routes, int routesLength) {
     free(copiedRequestData);
 
     char responseData[4096];
-    memset(responseData, 0, sizeof responseData);
-    int responseLength = strlen(responseData);
 
     char pathToFile[strlen(root) + strlen(path) + 2];
     snprintf(pathToFile, sizeof pathToFile, "%s/%s", root, path);
@@ -149,14 +149,14 @@ int sttp(char *root, route *routes, int routesLength) {
     if (fp == NULL) {
       sendWithCode(requestfd, 404, 0);
       close(requestfd);
-      continue;
+      exit(0);
     }
     char *body = getFileContents(fp);
     if (body == NULL) {
       sendWithCode(requestfd, 404, 0);
       fclose(fp);
       close(requestfd);
-      continue;
+      exit(0);
     }
     fclose(fp);
 
@@ -183,11 +183,12 @@ int sttp(char *root, route *routes, int routesLength) {
                "\r\n");
     }
 
+    int responseLength = strlen(responseData);
     int sendCode = send(requestfd, responseData, responseLength, 0);
     if (sendCode == -1) {
       perror("send");
     }
     free(body);
+    exit(0);
   }
-  close(sockfd);
 }
