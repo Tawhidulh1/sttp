@@ -66,17 +66,16 @@ int sttp(char *root, route *routes, int routesLength) {
     }
 
     printf("(%d)Request accepted\n", sockfd);
-    char requestData[4096];
+    char requestData[8192];
     int bytesRecieved = recv(requestfd, requestData, sizeof requestData - 1, 0);
     if (bytesRecieved > 0) {
       requestData[bytesRecieved] = '\0';
     } else {
       close(requestfd);
     }
-    printf("Here is the requested data: %s\n", requestData);
-
-    char method[16], path[2048];
-    if (sscanf(requestData, "%15s %2047s", method, path) != 2 || root == NULL) {
+    char method[8], path[8192], version[8];
+    if (sscanf(requestData, "%7s %8191s %7s", method, path, version) != 3 ||
+        root == NULL) {
       sendWithCode(requestfd, 400, 0);
       close(requestfd);
       continue;
@@ -92,6 +91,7 @@ int sttp(char *root, route *routes, int routesLength) {
 
     int i;
     int ranAction = 0;
+    // routing
     for (i = 0; i < routesLength; i++) {
       route route = routes[i];
       if (route.action == NULL || route.args == NULL || route.method == NULL ||
@@ -125,10 +125,13 @@ int sttp(char *root, route *routes, int routesLength) {
       continue;
     }
 
-    // default / to /index.html
-    // if (strcmp(path, "/") == 0) {
-    //  snprintf(path, sizeof path, "/index.html");
-    //}
+    char *copiedRequestData = strdup(requestData);
+    char *state;
+    char *line = strtok_r(copiedRequestData, "\r\n", &state);
+    while (line != NULL) {
+      line = strtok_r(NULL, "\r\n", &state);
+    }
+    free(copiedRequestData);
 
     char responseData[4096];
     memset(responseData, 0, sizeof responseData);
@@ -178,6 +181,7 @@ int sttp(char *root, route *routes, int routesLength) {
                "Allow: GET, HEAD\r\n"
                "\r\n");
     }
+
     int sendCode = send(requestfd, responseData, responseLength, 0);
     if (sendCode == -1) {
       perror("send");
