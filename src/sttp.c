@@ -128,6 +128,7 @@ int sttp(char *root, route *routes, int routesLength) {
     char *copiedRequestData = strdup(requestData);
     char *state;
     char *line = strtok_r(copiedRequestData, "\r\n", &state);
+    line = strtok_r(NULL, "\r\n", &state);
     while (line != NULL) {
       line = strtok_r(NULL, "\r\n", &state);
     }
