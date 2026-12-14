@@ -13,6 +13,11 @@
 #define PORT "8080"
 #define BACKLOG 10
 
+void handleHeadParsing(char *requestData);
+
+void routing(route *routes, int routesLength, int requestfd, char *method,
+             char *path);
+
 int sttp(char *root, route *routes, int routesLength) {
   struct addrinfo hints, *res;
   memset(&hints, 0, sizeof hints);
@@ -66,7 +71,6 @@ int sttp(char *root, route *routes, int routesLength) {
     }
     close(sockfd);
 
-    printf("(%d)Request accepted\n", sockfd);
     char requestData[8192];
     int bytesRecieved = recv(requestfd, requestData, sizeof requestData - 1, 0);
     if (bytesRecieved > 0) {
@@ -83,7 +87,6 @@ int sttp(char *root, route *routes, int routesLength) {
       exit(0);
     }
 
-    // if ".." is found, VERY BAD
     if (strstr(path, "..") != NULL) {
       sendWithCode(requestfd, 400, 0);
       close(requestfd);
@@ -91,53 +94,10 @@ int sttp(char *root, route *routes, int routesLength) {
       exit(0);
     }
 
-    int i;
-    int ranAction = 0;
-    // routing
-    for (i = 0; i < routesLength; i++) {
-      route route = routes[i];
-      if (route.action == NULL || route.args == NULL || route.method == NULL ||
-          route.path == NULL) {
-        continue;
-      }
-      char response[4096];
-      memset(response, 0, sizeof response);
-      if (strcmp(method, route.method) != 0 || strcmp(path, route.path) != 0) {
-        continue;
-      }
-
-      int stat = route.action(response, sizeof(response), route.method,
-                              route.path, route.args);
-      ranAction = 1;
-      if (stat != 0) {
-        sendWithCode(requestfd, 400, 0);
-        break;
-      }
-      printf("here is response: %s\n", response);
-      stat = send(requestfd, response, strlen(response), 0);
-      if (stat == -1) {
-        perror("send");
-        sendWithCode(requestfd, 400, 0);
-      }
-      break;
-    }
-
-    if (ranAction) {
-      close(requestfd);
-      exit(0);
-    }
-
-    char *copiedRequestData = strdup(requestData);
-    char *state;
-    char *line = strtok_r(copiedRequestData, "\r\n", &state);
-    line = strtok_r(NULL, "\r\n", &state);
-    while (line != NULL) {
-      line = strtok_r(NULL, "\r\n", &state);
-    }
-    free(copiedRequestData);
+    routing(routes, routesLength, requestfd, method, path);
+    handleHeadParsing(requestData);
 
     char responseData[4096];
-
     char pathToFile[strlen(root) + strlen(path) + 2];
     snprintf(pathToFile, sizeof pathToFile, "%s/%s", root, path);
     char *questionMarkInd = strchr(pathToFile, '?');
@@ -189,6 +149,53 @@ int sttp(char *root, route *routes, int routesLength) {
       perror("send");
     }
     free(body);
+    exit(0);
+  }
+}
+
+void handleHeadParsing(char *requestData) {
+  char *copiedRequestData = strdup(requestData);
+  char *state;
+  char *line = strtok_r(copiedRequestData, "\r\n", &state);
+  line = strtok_r(NULL, "\r\n", &state);
+  while (line != NULL) {
+    line = strtok_r(NULL, "\r\n", &state);
+  }
+  free(copiedRequestData);
+}
+
+void routing(route *routes, int routesLength, int requestfd, char *method,
+             char *path) {
+  int ranAction = 0;
+  for (int i = 0; i < routesLength; i++) {
+    route route = routes[i];
+    if (route.action == NULL || route.args == NULL || route.method == NULL ||
+        route.path == NULL) {
+      continue;
+    }
+    char response[4096];
+    memset(response, 0, sizeof response);
+    if (strcmp(method, route.method) != 0 || strcmp(path, route.path) != 0) {
+      continue;
+    }
+
+    int stat = route.action(response, sizeof(response), route.method,
+                            route.path, route.args);
+    ranAction = 1;
+    if (stat != 0) {
+      sendWithCode(requestfd, 400, 0);
+      break;
+    }
+    stat = send(requestfd, response, strlen(response), 0);
+    if (stat == -1) {
+      perror("send");
+      sendWithCode(requestfd, 400, 0);
+    }
+    break;
+  }
+
+  if (ranAction) {
+    close(requestfd);
     exit(0);
   }
 }
